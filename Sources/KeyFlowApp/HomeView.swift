@@ -166,8 +166,12 @@ struct BatteryBadge: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "battery.75")
+            Image(systemName: iconName)
             Text(reading.map { "\($0.percent)%" } ?? "--")
+            if reading?.voltageMillivolts != nil {
+                Text(voltageText)
+                    .foregroundStyle(KeyFlowTheme.secondaryText)
+            }
         }
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(reading != nil && reading!.percent <= 20 ? KeyFlowTheme.warning : KeyFlowTheme.secondaryText)
@@ -176,7 +180,33 @@ struct BatteryBadge: View {
         .background(KeyFlowTheme.surface)
         .clipShape(Capsule())
         .overlay(Capsule().stroke(Color(hex: 0xEBEBEB)))
-        .accessibilityLabel("电量 \(reading?.percent.description ?? "--")")
+        .accessibilityLabel(accessibilityText)
+    }
+
+    /// 充电中显示闪电；未充电时按电量分档显示电池图标；未读到时沿用占位图标。
+    private var iconName: String {
+        guard let reading else { return "battery.75" }
+        if reading.isCharging { return "bolt.fill" }
+        switch reading.percent {
+        case 80...: return "battery.100"
+        case 50..<80: return "battery.75"
+        case 25..<50: return "battery.50"
+        case 10..<25: return "battery.25"
+        default: return "battery.0"
+        }
+    }
+
+    private var voltageText: String {
+        guard let millivolts = reading?.voltageMillivolts else { return "" }
+        return String(format: "%.2fV", Double(millivolts) / 1000)
+    }
+
+    private var accessibilityText: String {
+        guard let reading else { return "电量 --" }
+        var text = "电量 \(reading.percent)%"
+        if reading.isCharging { text += "，正在充电" }
+        if reading.voltageMillivolts != nil { text += "，电压 \(voltageText)" }
+        return text
     }
 }
 
